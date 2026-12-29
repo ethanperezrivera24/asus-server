@@ -2,7 +2,7 @@
 
 I was given a 2014 Asus laptop that died the second it was unplugged. I found the fault, wiped Windows, and turned it into a headless Debian server that I can reach from anywhere. It cost $0.
 
-**Status:** running a private web server, with SSH locked down and fail2ban watching the web logs. Pi-hole is next.
+**Status:** running a private web server, with SSH locked down, fail2ban watching the web logs, and Pi-hole blocking ads on my laptop and phone.
 
 ## Hardware and software
 
@@ -18,6 +18,7 @@ I was given a 2014 Asus laptop that died the second it was unplugged. I found th
 | Firewall | ufw |
 | Web server | nginx |
 | Automatic banning | fail2ban |
+| DNS and ad blocking | Pi-hole |
 
 ## 1. Finding the hardware fault
 
@@ -206,6 +207,41 @@ I tested the filter against my real log with `fail2ban-regex`, then ran a small 
 sudo grep -E '"GET /\.[^"]*" 200' /var/log/nginx/access.log
 ```
 
+## 8. Blocking ads with Pi-hole
+
+Pi-hole is a DNS server that refuses to look up ad and tracker domains. When a device asks for a blocked name, it gets `0.0.0.0` back, so the ad never downloads. It covers whole devices, including apps where a browser ad blocker can't help.
+
+### Setup
+
+nginx already had port 80, so I moved the Pi-hole dashboard to 8080. I also set Pi-hole to answer only on the Tailscale interface:
+
+```bash
+sudo tailscale set --accept-dns=false
+sudo pihole-FTL --config webserver.port '8080o,8443os'
+sudo pihole-FTL --config dns.interface tailscale0
+sudo pihole-FTL --config dns.listeningMode SINGLE
+```
+
+- `--accept-dns=false` stops the server from using itself for DNS once Tailscale sends every lookup to Pi-hole.
+- `SINGLE` means Pi-hole ignores the local Wi-Fi. ufw blocks it there too, so one mistake doesn't expose it.
+
+In the Tailscale admin page, I added the server as the only global nameserver and turned on the DNS override. A second nameserver could have let ads through.
+
+I started with the default list of about 85,000 domains and added larger ones, which brought it to 646,073 unique domains. The lists had 920,021 entries in total, so about 274,000 were duplicates.
+
+### The phone that ignored the block
+
+My laptop worked right away. My iPhone scored 5% on an ad-blocking test, even though Pi-hole's log showed its requests being blocked.
+
+| Theory | Test | Result |
+|---|---|---|
+| The phone wasn't using Pi-hole | Checked the query log | It was, and the requests were marked as blocked |
+| Safari was showing a saved copy | Blocked a site the phone had never opened | It still loaded |
+| iCloud Private Relay was going around it | Compared the phone's public IP with my laptop's | They matched, so probably not |
+| The phone was switching to cellular | Turned cellular data off and tried again | The site finally failed to load |
+
+The cause was **Connectivity Assist**, an iOS 27 feature that uses cellular data when something won't load over Wi-Fi. When Pi-hole said no, the phone got the answer another way. After I turned it off in the Wi-Fi settings, the score went from 5% to 96%.
+
 ## What I learned
 
 - **Test one theory at a time.** My first two explanations for the input freezes sounded reasonable and were wrong. Installing a different OS ruled out Windows, and a simple typing test showed how bad the problem really was.
@@ -214,10 +250,14 @@ sudo grep -E '"GET /\.[^"]*" 200' /var/log/nginx/access.log
 - **Linux networking without a desktop.** I found the server on my network by its MAC address and set up Wi-Fi through config files.
 - **A failed connection tells you something.** An instant failure usually means nothing is listening on that port. A timeout usually means something is dropping the traffic.
 - **A 200 can be worse than a 404.** A pile of 404s is someone guessing. A 200 on a private file means they got it.
+- **"Blocked" in a log isn't proof.** Pi-hole's log was right that it had refused the request, but the page still loaded on my phone. I have to check from the device's side too.
+- **DNS is a control point.** Whoever answers the lookups can block things for a whole device. It's also a single point of failure.
 - **Windows remembers USB drives.** The registry can show which storage devices were plugged in long after they're gone.
 
 ## Known limits
 
+- My devices depend on this server for DNS while Tailscale is on. If it goes offline, websites stop loading until I turn off the DNS override.
+- Pi-hole only sees domain names, so it can't block ads that come from the same domain as the content, like most YouTube ads.
 - With no battery, losing power shuts it off instantly.
 - The hard drive is from 2014, so nothing important is stored only on this server.
 - The CPU and 4 GB of RAM are enough for small services, not several virtual machines.
@@ -227,7 +267,8 @@ sudo grep -E '"GET /\.[^"]*" 200' /var/log/nginx/access.log
 - [x] Host a page with nginx
 - [x] Set up fail2ban for web scans
 - [ ] Review SSH login logs
-- [ ] Run Pi-hole for my own devices over Tailscale
+- [x] Run Pi-hole for my own devices over Tailscale
+- [ ] Turn a second old laptop into a virtual machine host
 
 ---
 
