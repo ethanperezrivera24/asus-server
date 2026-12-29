@@ -32,6 +32,8 @@ bantime = 120
 
 I tested the filter against my real log with `fail2ban-regex`, then ran a small scan from my laptop. fail2ban banned my laptop and the page stopped loading, but I could still use SSH because the jail only covers the web ports.
 
+![fail2ban status showing 6 failed requests and 1 banned IP](../../images/fail2ban-ban.png)
+
 ## Limits
 
 - **It reacts late.** All six of my requests got an answer even though the limit is five, because fail2ban acts after requests are logged.

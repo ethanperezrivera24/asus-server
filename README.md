@@ -4,6 +4,8 @@ I was given a 2014 Asus laptop that died the second it was unplugged. I found th
 
 It now hosts a private website, blocks ads on my laptop and phone, bans scanners, and messages me on Discord when something breaks.
 
+![Inside of the Asus laptop with the keyboard removed](images/inside.jpg)
+
 ## Explore the project
 
 Each link opens a page with the details.

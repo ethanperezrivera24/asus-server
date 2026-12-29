@@ -10,6 +10,10 @@
 
 I opened it up and checked the battery and its connector. The pins were straight and clean, and reseating the battery changed nothing.
 
+![Inside of the Asus laptop with the keyboard removed. The battery runs along the top, next to the hinges.](../../images/inside.jpg)
+
+*The laptop with the keyboard off. The battery is the long black bar along the top. Serial numbers are covered.*
+
 ## Finding the cause
 
 The input freezes took longer to figure out:
@@ -19,6 +23,14 @@ The input freezes took longer to figure out:
 | Windows was overloaded (CPU and disk were above 90%) | Installed Debian with no desktop and tried again | Keys still dropped, so this wasn't the main cause |
 | Loose keyboard ribbon cable | Typed the alphabet and all ten digits at the login prompt | 17 of 36 characters were missing, including letters that had worked earlier. The trackpad has its own cable and froze too, so one loose cable didn't fit |
 | The dead battery was interfering with keyboard input | Removed the battery and tried again | Fixed |
+
+The typing test, where I pressed every letter and digit in order:
+
+![Login prompt showing abdefilprsuwz124689, with 17 of 36 characters missing](../../images/typing-test.jpg)
+
+The part that caused it:
+
+![The battery after I took it out of the laptop](../../images/battery.jpg)
 
 ## What I think happened
 

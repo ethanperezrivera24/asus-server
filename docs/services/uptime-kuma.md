@@ -35,6 +35,8 @@ Pi-hole gets two monitors because the dashboard and DNS can fail separately, and
 
 I stopped nginx on purpose. Discord got an alert, and then a second message once I started it again.
 
+![Two Discord alerts: the website went down, then came back up](../../images/discord-alerts.png)
+
 Each monitor retries twice before it alerts. That makes alerts a little slower but avoids false alarms from a single failed check.
 
 ## Limits
