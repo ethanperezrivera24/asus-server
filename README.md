@@ -2,7 +2,7 @@
 
 I was given a 2014 Asus laptop that died the second it was unplugged. I found the fault, wiped Windows, and turned it into a headless Debian server that I can reach from anywhere. It cost $0.
 
-**Status:** running, with SSH locked down. nginx and Pi-hole are next.
+**Status:** running a private web server, with SSH locked down and fail2ban watching the web logs. Pi-hole is next.
 
 ## Hardware and software
 
@@ -16,6 +16,8 @@ I was given a 2014 Asus laptop that died the second it was unplugged. I found th
 | OS | Debian 13, no desktop |
 | Remote access | OpenSSH over Tailscale |
 | Firewall | ufw |
+| Web server | nginx |
+| Automatic banning | fail2ban |
 
 ## 1. Finding the hardware fault
 
@@ -126,11 +128,82 @@ ssh -o PubkeyAuthentication=no asus-server
 # Permission denied (publickey)
 ```
 
-The firewall blocks all incoming connections except SSH. I added the SSH rule before turning it on:
+The firewall blocks incoming connections from the local network except SSH. I added the SSH rule before turning it on:
 
 ```bash
 sudo ufw allow 22/tcp
 sudo ufw enable
+```
+
+## 6. Running a private web server
+
+I installed nginx and put up a simple page. I left port 80 closed in ufw on purpose:
+
+- From my Tailscale devices, the page loads.
+- From the local Wi-Fi address, it doesn't.
+
+Tailscale adds its own firewall rule that accepts traffic from my devices before ufw's rules run. That keeps the site private to me, but it also means ufw isn't filtering my Tailscale traffic.
+
+### Reading an attack in the logs
+
+I requested a few paths that bots commonly try, then looked at the access log:
+
+```
+100.x.x.x - - [28/Dec/2026:21:47:53 -0500] "GET /admin HTTP/1.1" 404 146 "-" "curl/8.23.0"
+100.x.x.x - - [28/Dec/2026:21:47:53 -0500] "GET /.env HTTP/1.1" 404 146 "-" "curl/8.23.0"
+100.x.x.x - - [28/Dec/2026:21:48:05 -0500] "GET /wp-login.php HTTP/1.1" 404 146 "-" "curl/8.23.0"
+```
+
+The paths were the biggest clue. The tool name, the speed, and several 404s in a row with no visit to the home page also pointed to a scan.
+
+### Leaking a secret, then blocking it
+
+I put a fake password in `/var/www/html/.env` and requested it from my laptop. nginx handed it over with a `200`.
+
+I then added this rule to the site config, so any path starting with a dot looks like it doesn't exist:
+
+```nginx
+location ~ /\. {
+    return 404;
+}
+```
+
+I used 404 instead of 403 because a 403 tells an attacker that something is being blocked. The rule is only a backup. The real fix is to keep secrets out of the web folder.
+
+## 7. Banning scanners with fail2ban
+
+fail2ban reads the nginx log and bans an IP that causes five 404s within 60 seconds. I kept the ban at two minutes for testing.
+
+`/etc/fail2ban/filter.d/nginx-404.conf`:
+
+```ini
+[Definition]
+failregex = ^<HOST> - \S+ \[[^\]]*\] "(GET|POST|HEAD) [^"]*" 404\b
+ignoreregex = "GET /favicon\.ico\b
+```
+
+`/etc/fail2ban/jail.local`:
+
+```ini
+[nginx-404]
+enabled = true
+port = http,https
+filter = nginx-404
+logpath = /var/log/nginx/access.log
+backend = auto
+maxretry = 5
+findtime = 60
+bantime = 120
+```
+
+I tested the filter against my real log with `fail2ban-regex`, then ran a small scan from my laptop. fail2ban listed my laptop as banned, and I could still use SSH because the jail only covers the web ports.
+
+- **It reacts late.** All six of my requests got an answer even though the limit is five, because fail2ban acts after requests are logged.
+- **It can punish normal visitors.** Browsers ask for `/favicon.ico` on their own, and I don't have one, so the filter ignores that file.
+- **It misses successful attacks.** The two requests that stole my fake password returned `200`, so the filter skipped them. I'd have to look for those separately:
+
+```bash
+sudo grep -E '"GET /\.[^"]*" 200' /var/log/nginx/access.log
 ```
 
 ## What I learned
@@ -139,6 +212,8 @@ sudo ufw enable
 - **What a key pair does.** The server stores my public key, and my laptop proves it has the matching private key without ever sending it. Anyone listed in `authorized_keys` can get in, so that file is worth checking on any server I defend.
 - **Why an unimportant server still needs securing.** Someone who breaks in could use it to reach the other devices on my network.
 - **Linux networking without a desktop.** I found the server on my network by its MAC address and set up Wi-Fi through config files.
+- **A failed connection tells you something.** An instant failure usually means nothing is listening on that port. A timeout usually means something is dropping the traffic.
+- **A 200 can be worse than a 404.** A pile of 404s is someone guessing. A 200 on a private file means they got it.
 - **Windows remembers USB drives.** The registry can show which storage devices were plugged in long after they're gone.
 
 ## Known limits
@@ -149,8 +224,9 @@ sudo ufw enable
 
 ## Next steps
 
-- [ ] Host a page with nginx
-- [ ] Review login logs and set up fail2ban
+- [x] Host a page with nginx
+- [x] Set up fail2ban for web scans
+- [ ] Review SSH login logs
 - [ ] Run Pi-hole for my own devices over Tailscale
 
 ---
