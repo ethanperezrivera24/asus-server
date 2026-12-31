@@ -55,15 +55,14 @@ sudo dpkg-reconfigure -plow unattended-upgrades
 sudo unattended-upgrade --dry-run --debug
 ```
 
-It doesn't cover everything, so I still have to:
+It doesn't cover everything, so I still have to update Tailscale with `apt upgrade`, Pi-hole with `pihole -up`, and Uptime Kuma by replacing its container.
 
-- Update Tailscale with `apt upgrade`, Pi-hole with `pihole -up`, and Uptime Kuma by replacing its container
-- Reboot after kernel updates
+If an update needs a reboot, the server restarts itself at 4 AM.
 
 ## Survive a reboot
 
-I rebooted the server and checked that nginx, Pi-hole, fail2ban, Tailscale, and SSH all came back without help:
+I rebooted the server and checked that nginx, Pi-hole, fail2ban, Tailscale, SSH, and Samba all came back without help:
 
 ```bash
-systemctl is-active nginx pihole-FTL fail2ban tailscaled ssh
+systemctl is-active nginx pihole-FTL fail2ban tailscaled ssh smbd
 ```

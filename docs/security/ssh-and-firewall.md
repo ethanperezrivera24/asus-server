@@ -27,12 +27,22 @@ ssh -o PubkeyAuthentication=no asus-server
 
 ## Firewall
 
-The firewall blocks incoming connections from the local network except SSH. I added the SSH rule before turning it on:
+The firewall blocks incoming connections from the local network. I allowed SSH before turning it on so I wouldn't lock myself out:
 
 ```bash
 sudo ufw allow 22/tcp
 sudo ufw enable
 ```
+
+Later I realized I didn't need that rule. I always connect through Tailscale, which [goes around ufw](#two-ways-around-ufw), so port 22 was only open to other people on the same Wi-Fi. I removed it:
+
+```bash
+sudo ufw delete allow 22/tcp
+```
+
+I kept one session open and tested from a second window. SSH still worked over Tailscale, and port 22 failed on the Wi-Fi address.
+
+This means I depend on Tailscale to get in, so I turned off key expiry for the server. Otherwise it could drop off my network until I logged in again. If Tailscale ever breaks, I can still use the laptop's own keyboard.
 
 ## Two ways around ufw
 

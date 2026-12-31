@@ -2,7 +2,7 @@
 
 I was given a 2014 Asus laptop that died the second it was unplugged. I found the fault, wiped Windows, and turned it into a headless Debian server that I can reach from anywhere. It cost $0.
 
-It now hosts a private website, blocks ads on my laptop and phone, bans scanners, and messages me on Discord when something breaks.
+It now hosts a private website, blocks ads on my laptop and phone, shares files between my devices, bans scanners, and messages me on Discord when something breaks.
 
 ![Inside of the Asus laptop with the keyboard removed](images/inside.jpg)
 
@@ -23,6 +23,7 @@ Each link opens a page with the details.
 ├── <a href="docs/services">services/</a>                       What it runs
 │   ├── <a href="docs/services/web-server.md">web-server</a>                  nginx, reading an attack in the logs
 │   ├── <a href="docs/services/pihole.md">pihole</a>                      ad blocking for my laptop and phone
+│   ├── <a href="docs/services/samba.md">samba</a>                       one private folder on all my devices
 │   └── <a href="docs/services/uptime-kuma.md">uptime-kuma</a>                 monitoring with Discord alerts
 │
 └── <a href="docs/investigations">investigations/</a>                 Problems I tracked down
@@ -38,12 +39,13 @@ Each link opens a page with the details.
 
 ```mermaid
 flowchart LR
-    devices["My laptop and phone"] -->|Tailscale| server
-    wifi["Local Wi-Fi"] -->|"ufw: SSH only"| server
+    devices["My laptops and phone"] -->|Tailscale| server
+    wifi["Local Wi-Fi"] --x|"ufw: no open ports"| server
     subgraph server["asus-server"]
         ssh["SSH, keys only"]
         nginx["nginx website"]
         pihole["Pi-hole DNS"]
+        samba["Samba file share"]
         kuma["Uptime Kuma"]
         f2b["fail2ban"]
     end
@@ -64,7 +66,7 @@ flowchart LR
 | OS | Debian 13, no desktop |
 | Remote access | OpenSSH over Tailscale |
 | Security | ufw, fail2ban |
-| Services | nginx, Pi-hole, Uptime Kuma (Docker) |
+| Services | nginx, Pi-hole, Samba, Uptime Kuma (Docker) |
 
 Under Windows, the CPU and disk sat above 90% with almost nothing open. On Debian, before I added Docker and Uptime Kuma, the server used about 220 MB of RAM and 2-5% of the CPU.
 
@@ -75,6 +77,7 @@ Under Windows, the CPU and disk sat above 90% with almost nothing open. On Debia
 - **A 200 can be worse than a 404.** A pile of 404s is someone guessing. A 200 on a private file [means they got it](docs/services/web-server.md).
 - **A firewall's own status can mislead you.** Tailscale and Docker can both [go around ufw](docs/security/ssh-and-firewall.md#two-ways-around-ufw).
 - **Installing one thing can expose another.** Pi-hole's files [ended up on my website](docs/investigations/exposed-admin-folder.md) without any warning.
+- **A valid config can still do the wrong thing.** Samba passed its own check but [wasn't listening where I told it to](docs/services/samba.md#samba-ignored-tailscale).
 - **Unimportant servers still need securing.** Someone who breaks in could use it to reach my other devices.
 
 ## Known limits
